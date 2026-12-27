@@ -36,7 +36,7 @@ func TestLoginStartPublishesBothPortals(t *testing.T) {
 		digits   int
 	}{
 		{siteTrae, "www.trae.ai", 19},
-		{siteTraeCN, "www.trae.cn", 16},
+		{siteTraeCN, "www.trae.cn", 15},
 	} {
 		t.Run(tc.provider, func(t *testing.T) {
 			if err := configure(nil); err != nil {
@@ -178,7 +178,7 @@ func TestCallbackCompletesCNBoundSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Access != "bound-token" || c.Refresh != "refresh-2" || len(c.DeviceID) != 16 {
+	if c.Access != "bound-token" || c.Refresh != "refresh-2" || len(c.DeviceID) != 15 || len(c.MachineID) != 64 {
 		t.Fatalf("credential = %#v", c)
 	}
 	if len(sender.requests) != 1 {

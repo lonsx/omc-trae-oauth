@@ -122,7 +122,7 @@ The plugin registers **two OAuth login entries**, one per portal:
 | Entry identifier | Portal | Sign-in page | Model host |
 | --- | --- | --- | --- |
 | `trae` | Trae | `https://www.trae.ai/authorization` | `coresg-normal.trae.ai` (SG), `coreva-normal.trae.ai` (US) |
-| `trae-cn` | Trae CN | `https://www.trae.cn/authorization` | `trae-api-cn.mchost.guru` |
+| `trae-cn` | Trae CN | `https://www.trae.cn/authorization` | `api5-normal.mchost.guru` (v5 chat & uploads), `trae-api-cn.mchost.guru` (catalogue & v3 fallback) |
 
 Both produce the same credential shape (`"type": "trae"`) and use the same
 executor. On a panel that supports it, each entry renders as its own card with its
@@ -248,23 +248,36 @@ function is asked through `get_detail_param` instead.
   the Trae CN fallback names GLM-5.2, GLM-5, Kimi K2.6, Qwen 3.7 Plus, DeepSeek V4
   Pro and DeepSeek V4 Flash.
 
-Execution is OpenAI chat completions in and out. The plugin sends Trae's
-`llm_utils_chat` request: the conversation as `{role, content:[...]}` messages,
-the function that lists the model, `config_name` / `model`, the optional
-`model_name`, a stable `session_id`, and the tools as native functions with
-`parameters` as a JSON string. A past tool call goes back as Trae's own
-`assistant.tool_calls` turn and its result as the `tool` turn after it; a request
-that names no tools keeps the text `<tool_call>` form.
+Execution is OpenAI chat completions in and out.
 
-Trae answers in its own SSE events (`output`, `token_usage`, `done`, `error`). The
-plugin turns them into OpenAI chunks or one completion, including reasoning
-content, native tool calls, tool calls written as `<tool_call>` JSON or GLM's
-`arg_key`/`arg_value` template, and usage with `cached_tokens` from Trae's
-prompt-cache counts.
+- **Trae CN** chats over the Trae CN 3.4.44+ encrypted channel
+  `POST https://api5-normal.mchost.guru/api/agent/v5/generate` (falling back to
+  v3 `llm_utils_chat` only if the host answers HTTP `404`). Conversations are
+  fitted to v5's input budget, client tools are advertised via `ToolSearch` /
+  `DeferExecuteTool` MCP continuation rounds, and inline images on multimodal
+  models are uploaded through `get_resource_upload_url` /
+  `commit_resource_upload_result`. New Trae CN sign-ins register a 15-digit
+  device id and 64-hex machine id; existing 16-digit / 32-hex credentials
+  automatically retry with a deterministically derived 15/64 chat device if Trae
+  CN rejects them with `4011`.
+- **Trae** (international) sends Trae's v3 `llm_utils_chat` request: the
+  conversation as `{role, content:[...]}` messages, the function that lists the
+  model, `config_name` / `model`, the optional `model_name`, a stable
+  `session_id`, and the tools as native functions with `parameters` as a JSON
+  string. A past tool call goes back as Trae's own `assistant.tool_calls` turn
+  and its result as the `tool` turn after it; a request that names no tools keeps
+  the text `<tool_call>` form.
 
-If Trae answers `400` with code `4001`, `4023` or `1005`, the model is tried
-through another chat function once per function, and the one that worked is used
-for later turns. Other refusals are mapped, not retried.
+Trae answers in its own SSE events (`output`, `token_usage`, `done`, `error` on
+v3; `output_text_delta`, `reasoning_delta`, `tool_call_delta`, `token_usage`,
+`request_completion`, `error` on v5). The plugin turns them into OpenAI chunks or
+one completion, including reasoning content, native and MCP-relayed tool calls,
+tool calls written as `<tool_call>` JSON or GLM's `arg_key`/`arg_value` template,
+and usage with `cached_tokens` from Trae's prompt-cache counts.
+
+If Trae answers `400` with code `4001`, `4023` or `1005` (or `5900000` on Trae CN
+v5), the model is tried through another chat function once per function, and the
+one that worked is used for later turns. Other refusals are mapped, not retried.
 
 Token counting is not supported and answers `501`. Trae documents no token-count
 endpoint, and a guess would misbill clients that trust it.
@@ -304,8 +317,9 @@ sees the mapped status:
 | Upstream | Client sees |
 | --- | --- |
 | HTTP `401` / `403`, code `1001` (and `20101` on Trae), or a "not logged in" / "token expired" message | `401`, sign-in expired, sign in again |
-| HTTP `429`, codes `4008`, `1005` (and `4011` on Trae), or a quota / credit / limit message on `403` | `429` |
-| HTTP `400` with code `4001`, `4023` or `1005` | Tried through another chat function; `502` if none takes it |
+| HTTP `429`, codes `4008`, `1005` (and `4011` on Trae / Trae CN), or a quota / credit / limit message on `403` | `429` (`4011` with `access_rejected` carries a clear non-rate-limit message and 30-minute cooldown) |
+| Trae CN v5 code `4026` (compaction/context limit) or `V5_STALL` | `400` (`request_scoped`, does not cool the credential) |
+| HTTP `400` with code `4001`, `4023` or `1005` (or `5900000` on Trae CN v5) | Tried through another chat function; `502` if none takes it |
 | Other HTTP `400` | `400` with Trae's code and message |
 | HTTP `403` that is neither a lapsed sign-in nor a quota refusal | `403` |
 | Other upstream statuses, or a transport failure | `502` / `503` |

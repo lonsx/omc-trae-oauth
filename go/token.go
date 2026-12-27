@@ -30,9 +30,9 @@ func signInExpired(spec siteSpec) error {
 }
 
 // device is the machine an account signs in from, made once at sign-in and
-// named to the authorization page, then sent with every request. Trae CN's id
-// has the shape its clients' have (16 digits); the international site keeps
-// the 19 it was signed in with.
+// named to the authorization page, then sent with every request. Trae CN's
+// clients register a 15-digit device id and 64-hex machine id; the international
+// site keeps 19 digits and 32 hex.
 type device struct {
 	DeviceID         string `json:"device_id"`
 	MachineID        string `json:"machine_id"`
@@ -41,12 +41,14 @@ type device struct {
 }
 
 func newDevice(spec siteSpec) (device, error) {
-	n := 19
+	digitCount := 19
+	machineBytes := 16
 	if spec.ID == siteTraeCN {
-		n = 16
+		digitCount = 15
+		machineBytes = 32
 	}
-	id := digits(n)
-	machine := randomHex(16)
+	id := digits(digitCount)
+	machine := randomHex(machineBytes)
 	if id == "" || machine == "" {
 		return device{}, errors.New("cannot generate device identity")
 	}

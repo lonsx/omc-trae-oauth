@@ -42,6 +42,8 @@ type siteSpec struct {
 	Auth string
 	// API serves model requests (SG for the international deployment).
 	API string
+	// Billing serves Trae CN's v5 generation and image upload endpoints.
+	Billing string
 	// US is the international deployment's US model gateway.
 	US string
 	// Pay serves the international deployment's usage page.
@@ -105,11 +107,12 @@ var sites = []siteSpec{
 		Web:            "https://www.trae.cn",
 		Auth:           "https://api.trae.cn",
 		API:            "https://trae-api-cn.mchost.guru",
+		Billing:        "https://api5-normal.mchost.guru",
 		ClientID:       "ono9krqynydwx5",
 		AppID:          "6eefa01c-1036-4c7e-9ca5-d891f63bfcd8",
-		IDEVersion:     "3.3.65",
-		IDEVersionCode: "20260401",
-		PluginVersion:  "2.3.24254",
+		IDEVersion:     v5ClientVersion,
+		IDEVersionCode: v5ClientCode,
+		PluginVersion:  "2.3.116726",
 		Brand:          "ASUS TUF Gaming A15 FA507RM_FA507RM",
 		DeviceExchange: true,
 		Lapsed:         []string{"1001", "401"},
@@ -226,6 +229,15 @@ func (c credential) modelHost(spec siteSpec) string {
 		}
 	}
 	return spec.API
+}
+
+// v5Host is the Trae CN host serving /api/agent/v5/generate and resource
+// uploads: spec.Billing (api5-normal.mchost.guru), falling back to modelHost.
+func (c credential) v5Host(spec siteSpec) string {
+	if h := strings.TrimRight(strings.TrimSpace(spec.Billing), "/"); h != "" {
+		return h
+	}
+	return c.modelHost(spec)
 }
 
 // tokenHost is the host a renewal goes to: the one the sign-in named on the

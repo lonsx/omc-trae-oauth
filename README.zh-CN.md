@@ -52,7 +52,7 @@ Trae 账号可以通过两个部署登录。两者产出相同的凭证结构（
 | 入口 | 登录标识 | 登录页 | 模型主机 |
 | --- | --- | --- | --- |
 | Trae | `trae` | `https://www.trae.ai/authorization` | `coresg-normal.trae.ai`（SG）、`coreva-normal.trae.ai`（US） |
-| Trae CN | `trae-cn` | `https://www.trae.cn/authorization` | `trae-api-cn.mchost.guru` |
+| Trae CN | `trae-cn` | `https://www.trae.cn/authorization` | `api5-normal.mchost.guru`（v5 对话）、`trae-api-cn.mchost.guru`（模型目录） |
 
 在支持按入口渲染元数据的面板上（CPA v8.0.51+），每个入口显示为独立卡片，拥有自己的
 名称与 Logo。加载插件需要 **CPA v8.0.49+**（schema 10 首次随该版本发布）；独立名称与
@@ -76,8 +76,9 @@ Cloud-IDE-JWT、刷新令牌与身份信息。插件为本次流程启动该回�
 因为 Trae 只会把回调发往回环地址。
 
 登录所用的设备在流程开始时生成一次，并告知授权页，之后随每个请求发送。Trae 会丢弃
-每次都换新设备的请求。Trae CN 的设备 ID 采用其客户端使用的 16 位数字格式；国际站保留
-登录时的 19 位格式。
+每次都换新设备的请求。Trae CN 采用其客户端当前使用的 15 位数字设备 ID 与 64 位
+十六进制机器 ID（旧的 16/32 凭证遇到 `4011` 时会自动兼容切换）；国际站保留登录时的
+19 位格式。
 
 ## 功能
 
@@ -88,8 +89,10 @@ Cloud-IDE-JWT、刷新令牌与身份信息。插件为本次流程启动该回�
 - 从 IDE 的 `batch_get_detail_param` 目录发现模型，覆盖所有聊天 function，并保留
   目录给出的 `__dev`、`__max` 模型名、Max 上下文变体、推理等级与图片支持。目录读取
   失败时使用随包附带的回退列表。
-- 兼容 OpenAI 的聊天补全输入与输出，支持流式与非流式、原生工具调用、以文本块写出的
-  工具调用、推理内容、图片输入，以及带提示缓存计数的 token 用量。
+- 兼容 OpenAI 的聊天补全输入与输出，支持流式与非流式，Trae CN 默认走加密的
+  `v5/generate` 通道（支持 `ToolSearch`/`DeferExecuteTool` 工具接力与图片上传），
+  国际站走 v3 网关，完整支持原生工具调用、文本块工具调用、推理内容、图片输入以及带
+  提示缓存计数的 token 用量。
 - 标准化配额：Trae CN 的积分与国际站的美元额度。
 - 按凭证的并发控制。
 - 导入已有的 `"type": "trae"` 认证文件。

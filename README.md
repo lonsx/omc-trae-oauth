@@ -56,7 +56,7 @@ instead of one entry plus a site dropdown.
 | Portal | Login entry | Sign-in page | Model host |
 | --- | --- | --- | --- |
 | Trae | `trae` | `https://www.trae.ai/authorization` | `coresg-normal.trae.ai` (SG), `coreva-normal.trae.ai` (US) |
-| Trae CN | `trae-cn` | `https://www.trae.cn/authorization` | `trae-api-cn.mchost.guru` |
+| Trae CN | `trae-cn` | `https://www.trae.cn/authorization` | `api5-normal.mchost.guru` (v5 chat), `trae-api-cn.mchost.guru` (catalogue) |
 
 On a panel that renders per-entry metadata (CPA v8.0.51+) each entry appears as
 its own card with its own name and logo. Loading the plugin needs **CPA v8.0.49+**,
@@ -86,8 +86,9 @@ on another machine, because Trae only sends the callback to loopback.
 
 The device that signs in is created once and named to the authorization page, then
 sent with every request. Trae drops requests that arrive on a new device each
-time. Trae CN's device id has the 16-digit shape its clients use; the
-international deployment keeps the 19 digits it was signed in with.
+time. Trae CN's device id uses the 15-digit device id and 64-hex machine id shape
+its current clients register (existing 16/32 credentials adapt automatically on
+`4011`); the international deployment keeps the 19 digits it was signed in with.
 
 ## Features
 
@@ -101,9 +102,11 @@ international deployment keeps the 19 digits it was signed in with.
   function, with the `__dev` and `__max` model names the list gives, Max-context
   variants, reasoning levels and image support. A shipped fallback list is used
   when the list cannot be read.
-- OpenAI chat completions in and out, streaming and non-streaming, including
-  native tool calls, tool calls written as text blocks, reasoning content, image
-  inputs and token usage with prompt-cache counts.
+- OpenAI chat completions in and out, streaming and non-streaming, over Trae CN's
+  encrypted `v5/generate` channel (with `ToolSearch`/`DeferExecuteTool` MCP tool
+  relay and image upload) and Trae's v3 gateway, including native tool calls,
+  tool calls written as text blocks, reasoning content, image inputs and token
+  usage with prompt-cache counts.
 - Normalized quota: Trae CN credits and the international deployment's dollar
   entitlements.
 - Per-credential concurrency control.

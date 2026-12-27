@@ -19,6 +19,8 @@ func executorSender(t *testing.T, chatBody string) *fakeSender {
 		switch {
 		case strings.HasSuffix(req.URL, "/api/ide/v1/batch_get_detail_param"):
 			return pluginapi.HTTPResponse{StatusCode: 200, Body: []byte(testListing)}, nil
+		case strings.HasSuffix(req.URL, v5Path):
+			return pluginapi.HTTPResponse{StatusCode: http.StatusNotFound, Body: []byte(`{"message":"not found"}`)}, nil
 		case strings.HasSuffix(req.URL, chatPath):
 			return pluginapi.HTTPResponse{StatusCode: 200, Headers: http.Header{"Content-Type": {"text/event-stream"}}, Body: []byte(chatBody)}, nil
 		default:
@@ -64,7 +66,7 @@ func TestExecuteAggregatesAnswer(t *testing.T) {
 			if req.Headers.Get("Authorization") != "Cloud-IDE-JWT token-1" {
 				t.Fatalf("authorization = %q", req.Headers.Get("Authorization"))
 			}
-			if req.Headers.Get("User-Agent") != "Trae/3.3.65" {
+			if req.Headers.Get("User-Agent") != "Trae/3.4.44" {
 				t.Fatalf("user-agent = %q", req.Headers.Get("User-Agent"))
 			}
 		}
@@ -94,7 +96,7 @@ func TestExecuteMapsLapsedSignIn(t *testing.T) {
 }
 
 func TestExecuteRetriesAnotherFunction(t *testing.T) {
-	c := testCredential(siteTraeCN)
+	c := testCredential(siteTrae)
 	c.UID = "exec-3"
 	calls := 0
 	sender := &fakeSender{reply: func(req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, error) {
@@ -120,7 +122,7 @@ func TestExecuteRetriesAnotherFunction(t *testing.T) {
 }
 
 func TestExecuteStreamPumpsOpenAIFrames(t *testing.T) {
-	c := testCredential(siteTraeCN)
+	c := testCredential(siteTrae)
 	c.UID = "exec-stream"
 	sender := executorSender(t, "")
 	oldOpen, oldRead, oldEmit, oldClose := openHTTPStream, readStreamChunk, emitStreamFrame, closeStreamHook
@@ -176,7 +178,7 @@ func TestExecuteStreamPumpsOpenAIFrames(t *testing.T) {
 }
 
 func TestExecuteStreamCompletesOnReadErrorAfterDone(t *testing.T) {
-	c := testCredential(siteTraeCN)
+	c := testCredential(siteTrae)
 	c.UID = "exec-stream-after-done"
 	sender := executorSender(t, "")
 	oldOpen, oldRead, oldEmit, oldClose := openHTTPStream, readStreamChunk, emitStreamFrame, closeStreamHook
@@ -237,7 +239,7 @@ func TestExecuteStreamCompletesOnReadErrorAfterDone(t *testing.T) {
 }
 
 func TestExecuteStreamFailsOnReadErrorBeforeDone(t *testing.T) {
-	c := testCredential(siteTraeCN)
+	c := testCredential(siteTrae)
 	c.UID = "exec-stream-before-done"
 	sender := executorSender(t, "")
 	oldOpen, oldRead, oldEmit, oldClose := openHTTPStream, readStreamChunk, emitStreamFrame, closeStreamHook
@@ -325,7 +327,7 @@ func TestExecuteStreamStartupCompletesOnSingleChunkOrPostDoneError(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := testCredential(siteTraeCN)
+			c := testCredential(siteTrae)
 			c.UID = "exec-stream-startup-" + tc.name
 			sender := executorSender(t, "")
 			oldOpen, oldRead, oldEmit, oldClose := openHTTPStream, readStreamChunk, emitStreamFrame, closeStreamHook

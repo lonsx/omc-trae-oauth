@@ -21,6 +21,7 @@ type traeFailure struct {
 	Lapsed        bool
 	Quota         bool
 	WrongFunction bool
+	RequestScoped bool
 	RetryAfter    int
 }
 
@@ -36,12 +37,14 @@ func decisionError(f *traeFailure) error {
 	err.RetryAfterSeconds = f.RetryAfter
 	// Trae's quota is the account's entitlement packs, so a quota refusal applies
 	// to every model of the credential, not only the requested one.
-	err.CredentialScoped = f.Quota
+	err.CredentialScoped = f.Quota && !f.RequestScoped
 	return err
 }
 
 func failureCode(f *traeFailure) string {
 	switch {
+	case f.RequestScoped:
+		return pluginabi.ErrorCodeRequestScoped
 	case f.Lapsed:
 		return "reauth_required"
 	case f.Quota || f.Status == 429:
@@ -139,8 +142,27 @@ func classifyUpstream(spec siteSpec, status int, headers http.Header, body []byt
 	if strings.TrimSpace(message) == "" {
 		message = http.StatusText(status)
 	}
+	if code == "4026" || code == "V5_STALL" {
+		return &traeFailure{Status: 400, Code: code, Message: spec.Realm + ": " + message, RequestScoped: true}
+	}
+	if code == "5900000" {
+		return &traeFailure{Status: 502, Code: code, Message: spec.Realm + ": " + message, WrongFunction: true}
+	}
 	if status == 401 || lapsed(spec, code) || (status == 403 && matchesAny(message, lapsedWords...)) {
 		return &traeFailure{Status: 401, Code: code, Message: spec.Realm + "'s sign-in has expired (" + message + "); sign in again", Lapsed: true}
+	}
+	if spec.ID == siteTraeCN && code == "4011" && strings.Contains(strings.ToLower(message), "access_rejected") {
+		retryAfter := retryAfterHint(headers)
+		if retryAfter <= 0 {
+			retryAfter = 1800
+		}
+		return &traeFailure{
+			Status:     429,
+			Code:       code,
+			Message:    spec.Realm + ": " + message + " (code 4011): Trae CN rejected this endpoint as non-official client traffic rather than an account rate limit; waiting or signing in again on the legacy endpoint will not clear it",
+			Quota:      true,
+			RetryAfter: retryAfter,
+		}
 	}
 	if status == 429 || quotaCode(spec, code) || (status == 403 && matchesAny(message, quotaWords...)) {
 		return &traeFailure{Status: 429, Code: code, Message: spec.Realm + ": " + message, Quota: true, RetryAfter: retryAfterHint(headers)}

@@ -12,16 +12,20 @@ relays it credits:
   and Trae CN's device-bound `POST /trae/api/v3/oauth/ExchangeToken`, including the
   `DeviceInfo` fields and the `DeviceProof` signature over method, path, client,
   refresh token, timestamp and nonce with a P-256 key.
-- **Model list and chat**: `POST /api/ide/v1/batch_get_detail_param` and
-  `POST /api/agent/v3/llm_utils_chat`, the IDE headers, the `chat_v3` /
+- **Model list and chat**: `POST /api/ide/v1/batch_get_detail_param`,
+  `POST /api/agent/v3/llm_utils_chat`, and Trae CN's encrypted
+  `POST /api/agent/v5/generate` channel (AES-256-GCM sealing, `ToolSearch` /
+  `DeferExecuteTool` MCP tool relay, and `get_resource_upload_url` /
+  `commit_resource_upload_result` image upload), the IDE headers, the `chat_v3` /
   `solo_work_*` / `solo_agent*` / `solo_coder` functions, the `__dev` / `__max`
   model names, and Trae's SSE events.
 - **Usage pages**: Trae CN's `ide_user_ent_usage` credits page and the
   international `user_current_entitlement_list` dollar page.
-- **Supporting references**: `wangqi233/trae2api` and
-  `autumnsentiment/Trae2api-cn` (the relays `packages/trae` credits for the CN
-  protocol and the realm table), and the `packages/trae` README for the observed
-  behaviour of the international deployment.
+- **Supporting references**: `shuishuipingan/trae2api-hub` (MIT, for the
+  AES-256-GCM sealing format, agent protocol, and image upload flow),
+  `wangqi233/trae2api`, `autumnsentiment/Trae2api-cn` (the relays `packages/trae`
+  credits for the CN protocol and the realm table), and the `packages/trae` README
+  for the observed behaviour of the international deployment.
 
 Trae, Trae CN and the Trae logo belong to their owner. This project is not
 affiliated with or endorsed by Trae.

@@ -313,7 +313,7 @@ func TestIDEHeadersIncludeTraeUserAgent(t *testing.T) {
 		want string
 	}{
 		{siteTrae, "Trae/3.5.51"},
-		{siteTraeCN, "Trae/3.3.65"},
+		{siteTraeCN, "Trae/3.4.44"},
 	} {
 		spec := mustSite(t, tc.site)
 		h := ideHeaders(testCredential(tc.site), spec, nil)
