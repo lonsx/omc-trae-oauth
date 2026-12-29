@@ -69,8 +69,8 @@ var (
 	pipeTailRe = regexp.MustCompile(`<[|｜][^<>\n]{0,60}>\s*$`)
 	pipeHoldRe = regexp.MustCompile(`<[|｜](?:[^<>\n]{0,60}|[^<>\n]{0,60}>\s*)$`)
 
-	// Leftover wrapper/closing tags dropped right after a parsed call.
-	leftoverRe = regexp.MustCompile(`^(?:\s+|</tool_?calls?>|<tool_?calls>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>|` + dsmlPrefixPattern + `(?![\s|｜]*invoke\b)[^<>]*>)+`)
+	// Leftover wrapper/closing tags dropped right after a parsed call (DSML handled in consumeLeftover).
+	leftoverSimpleRe = regexp.MustCompile(`^(?:\s+|</tool_?calls?>|<tool_?calls>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>)+`)
 
 	// Orphan closing tags for explicit call formats (never legitimate prose).
 	orphanCloseRe = regexp.MustCompile(`^(?:</tool_calls>|</seed:tool_call>|<[|｜]close[|｜]>)`)
@@ -200,9 +200,7 @@ func (s *textSplitter) drain(end bool) splitResult {
 			break
 		}
 		if s.after {
-			if m := leftoverRe.FindStringIndex(s.buf); m != nil {
-				s.buf = s.buf[m[1]:]
-			}
+			s.buf = consumeLeftover(s.buf)
 			if s.buf == "" {
 				break
 			}
@@ -683,6 +681,25 @@ func (s *textSplitter) parseXMLInvoke(src string, end bool, explicitWrapper bool
 		call: traeCall{ID: randomCallID(), Name: finalName, Args: argsJSON},
 		rest: rest,
 	}
+}
+
+func consumeLeftover(s string) string {
+	for s != "" {
+		if m := leftoverSimpleRe.FindStringIndex(s); m != nil {
+			s = s[m[1]:]
+			continue
+		}
+		if loc := dsmlTagRe.FindStringIndex(s); loc != nil {
+			tag := s[:loc[1]]
+			if dsmlInvokeRe.MatchString(tag) {
+				break
+			}
+			s = s[loc[1]:]
+			continue
+		}
+		break
+	}
+	return s
 }
 
 func couldStartXMLInner(s string) bool {
