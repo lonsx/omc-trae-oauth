@@ -288,3 +288,19 @@ func TestV5MergeArgsArrayDeltas(t *testing.T) {
 		t.Fatalf("cumulative items = %s", raw2)
 	}
 }
+
+func TestSplitterHyphenatedToolCalls(t *testing.T) {
+	input := "I'll try to read that file for you.\n\n<tool-calls>\n<invoke name=\"Read\">\n<parameter name=\"file_path\">/etc/hostname</parameter>\n</invoke>\n</tool-calls>"
+	for _, chunk := range []int{0, 3, 9} {
+		s := newTextSplitter([]chatTool{{Function: chatFunction{Name: "Read"}}})
+		got := runSplitChunks(s, input, chunk)
+		if got.Err != "" || len(got.Calls) != 1 || got.Calls[0].Name != "Read" || got.Calls[0].Args != `{"file_path":"/etc/hostname"}` {
+			t.Fatalf("dash chunk=%d got=%#v", chunk, got)
+		}
+	}
+	s := newTextSplitter(nil)
+	got := runSplitChunks(s, input, 0)
+	if got.Err == "" || !strings.Contains(got.Err, "no tools") {
+		t.Fatalf("dash no-tools got=%#v", got)
+	}
+}

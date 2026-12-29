@@ -23,6 +23,8 @@ const (
 	closeShort      = "</toolcall>"
 	openCallsWrap   = "<tool_calls>"
 	closeCallsWrap  = "</tool_calls>"
+	openCallsDash   = "<tool-calls>"
+	closeCallsDash  = "</tool-calls>"
 	openSeedCall    = "<seed:tool_call>"
 	closeSeedCall   = "</seed:tool_call>"
 	reasonMarker    = `{"reasoning_content"`
@@ -49,10 +51,10 @@ var (
 	kimiCloseAtRe = regexp.MustCompile(`<[|｜]close[|｜]>`)
 
 	// Tool call opener supporting optional attributes: <tool_call name="...">
-	toolCallOpenRe = regexp.MustCompile(`<tool_?call(?:\s+name\s*=\s*(?:"([^"<>]+)"|'([^'<>]+)'))?\s*>`)
+	toolCallOpenRe = regexp.MustCompile(`<tool[_-]?call(?:\s+name\s*=\s*(?:"([^"<>]+)"|'([^'<>]+)'))?\s*>`)
 
 	// XML tool call wrappers and invocations (Anthropic, Qwen, Seed, <tool_calls>).
-	xmlAtRe         = regexp.MustCompile(`<(?:antml:)?(?:function_calls>|invoke\s+name\s*=|function=|function\s+name\s*=)|<tool_calls>|<seed:tool_call>`)
+	xmlAtRe         = regexp.MustCompile(`<(?:antml:)?(?:function_calls>|invoke\s+name\s*=|function=|function\s+name\s*=)|<tool[_-]calls>|<seed:tool_call>`)
 	xmlHoldRe       = regexp.MustCompile(`<(?:antml:)?(?:invoke\s[^<>]{0,300}|function=[^<>]{0,300}|function\s+name[^<>]{0,300})$`)
 	xmlInvokeOpenRe = regexp.MustCompile(`^<(?:antml:)?invoke\s+name\s*=\s*(?:"([^"<>]+)"|'([^'<>]+)')\s*>`)
 	xmlInvokeClose  = regexp.MustCompile(`</(?:antml:)?invoke\s*>`)
@@ -60,7 +62,7 @@ var (
 	xmlFuncEqOpen   = regexp.MustCompile(`^<function=([^\s<>]+?)\s*>`)
 	xmlFuncClose    = regexp.MustCompile(`</function\s*>`)
 	xmlNextCallRe   = regexp.MustCompile(`<(?:antml:)?invoke\s+name\s*=|<function=|<function\s+name\s*=`)
-	xmlWrapCloseRe  = regexp.MustCompile(`</(?:tool_calls|antml:function_calls|function_calls|seed:tool_call)\s*>`)
+	xmlWrapCloseRe  = regexp.MustCompile(`</(?:tool[_-]calls|antml:function_calls|function_calls|seed:tool_call)\s*>`)
 	xmlParamOpenRe  = regexp.MustCompile(`<(?:antml:)?parameter(?:\s+name\s*=\s*(?:"([^"]+)"|'([^']+)')((?:\s+[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)|=([^\s<>]+?))\s*>`)
 	xmlParamCloseRe = regexp.MustCompile(`</(?:antml:)?parameter\s*>`)
 	xmlParamAnyRe   = regexp.MustCompile(`<(?:antml:)?parameter\b`)
@@ -70,10 +72,10 @@ var (
 	pipeHoldRe = regexp.MustCompile(`<[|｜](?:[^<>\n]{0,60}|[^<>\n]{0,60}>\s*)$`)
 
 	// Leftover wrapper/closing tags dropped right after a parsed call (DSML handled in consumeLeftover).
-	leftoverSimpleRe = regexp.MustCompile(`^(?:\s+|</tool_?calls?>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>)+`)
+	leftoverSimpleRe = regexp.MustCompile(`^(?:\s+|</tool[_-]?calls?>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>)+`)
 
 	// Orphan closing tags for explicit call formats (never legitimate prose).
-	orphanCloseRe = regexp.MustCompile(`^(?:</tool_calls>|</seed:tool_call>|<[|｜]close[|｜]>)`)
+	orphanCloseRe = regexp.MustCompile(`^(?:</tool[_-]calls>|</seed:tool_call>|<[|｜]close[|｜]>)`)
 
 	// Marks whose prefixes must be held back across stream chunk boundaries.
 	holdMarks = []string{
@@ -83,6 +85,8 @@ var (
 		closeShort,
 		openCallsWrap,
 		closeCallsWrap,
+		openCallsDash,
+		closeCallsDash,
 		openSeedCall,
 		closeSeedCall,
 		reasonMarker,
@@ -527,6 +531,10 @@ func (s *textSplitter) parseXMLCall(at string, end bool) xmlParseResult {
 		wrapped = true
 		closeWrapper = closeCallsWrap
 		rest = at[len(openCallsWrap):]
+	case strings.HasPrefix(at, openCallsDash):
+		wrapped = true
+		closeWrapper = closeCallsDash
+		rest = at[len(openCallsDash):]
 	case strings.HasPrefix(at, openSeedCall):
 		wrapped = true
 		closeWrapper = closeSeedCall
@@ -539,8 +547,12 @@ func (s *textSplitter) parseXMLCall(at string, end bool) xmlParseResult {
 
 	if rest != at {
 		trimmed := strings.TrimLeft(rest, " \t\r\n")
-		for wrapped && strings.HasPrefix(trimmed, openCallsWrap) {
-			trimmed = strings.TrimLeft(trimmed[len(openCallsWrap):], " \t\r\n")
+		for wrapped && (strings.HasPrefix(trimmed, openCallsWrap) || strings.HasPrefix(trimmed, openCallsDash)) {
+			if strings.HasPrefix(trimmed, openCallsWrap) {
+				trimmed = strings.TrimLeft(trimmed[len(openCallsWrap):], " \t\r\n")
+			} else {
+				trimmed = strings.TrimLeft(trimmed[len(openCallsDash):], " \t\r\n")
+			}
 		}
 		if trimmed == "" {
 			if !end {
@@ -710,6 +722,8 @@ func couldStartXMLInner(s string) bool {
 		"<function ",
 		openCallsWrap,
 		closeCallsWrap,
+		openCallsDash,
+		closeCallsDash,
 		openSeedCall,
 		closeSeedCall,
 	} {
