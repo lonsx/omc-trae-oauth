@@ -10,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
 
-PLUGIN_ID = "omc-trae-oauth"
+PLUGIN_ID = "omc-trae-oauth-fix"
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = {
     ("linux", "amd64"): "so",

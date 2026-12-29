@@ -7,13 +7,13 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
-const pluginStoreID = "omc-trae-oauth"
+const pluginStoreID = "omc-trae-oauth-fix"
 const resourcePrefix = "/v0/resource/plugins/" + pluginStoreID
 
 // publicAssetBaseURL is the published location of the same artwork the resource
 // routes serve. OAuth entry logos use it because a panel reads a plugin logo as
 // a document, and the store manifests are URLs too.
-const publicAssetBaseURL = "https://raw.githubusercontent.com/omc-community/omc-trae-oauth/refs/heads/main/assets/"
+const publicAssetBaseURL = "https://raw.githubusercontent.com/lonsx/omc-trae-oauth/refs/heads/main/assets/"
 
 // pluginLogo is the plugin's own face in a store: the OMC sticker that pairs the
 // Trae mark with the plugin badge. It is not a provider mark, so it never stands

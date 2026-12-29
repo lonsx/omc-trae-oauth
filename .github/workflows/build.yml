@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 env:
-  PLUGIN_ID: omc-trae-oauth
+  PLUGIN_ID: omc-trae-oauth-fix
 
 jobs:
   test:

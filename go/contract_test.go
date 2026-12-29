@@ -18,7 +18,7 @@ func TestRegistrationPublishesBothPortals(t *testing.T) {
 	if err := json.Unmarshal(raw, &metadata); err != nil {
 		t.Fatal(err)
 	}
-	if metadata["Name"] != "OMC Trae OAuth" {
+	if metadata["Name"] != "OMC Trae OAuth (DSML Fix)" {
 		t.Fatalf("name = %v", metadata["Name"])
 	}
 	if metadata["Version"] != pluginVersion {

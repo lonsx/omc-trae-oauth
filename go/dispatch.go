@@ -10,7 +10,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
-var pluginVersion = "0.1.5"
+var pluginVersion = "0.1.6"
 
 type rpcAuthStart struct {
 	pluginapi.AuthLoginStartRequest
@@ -66,9 +66,9 @@ func registration() any {
 	return map[string]any{
 		"schema_version": pluginabi.SchemaVersion,
 		"metadata": pluginapi.Metadata{
-			Name:             "OMC Trae OAuth",
+			Name:             "OMC Trae OAuth (DSML Fix)",
 			Version:          pluginVersion,
-			Author:           "Nolan Teh",
+			Author:           "lonsx (fork of Nolan Teh)",
 			GitHubRepository: "https://github.com/lonsx/omc-trae-oauth",
 			Logo:             resourceAssetURL(pluginLogo),
 			ConfigFields: []pluginapi.ConfigField{

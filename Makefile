@@ -1,4 +1,4 @@
-PLUGIN_ID ?= omc-trae-oauth
+PLUGIN_ID ?= omc-trae-oauth-fix
 VERSION ?= $(shell python3 .github/scripts/release_metadata.py)
 GOOS ?= $(shell go env GOOS)
 GOARCH ?= $(shell go env GOARCH)
