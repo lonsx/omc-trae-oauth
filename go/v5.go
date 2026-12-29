@@ -1285,6 +1285,17 @@ func v5ToolSearchText(names []string, tools []chatTool) string {
 
 // mergeV5Value recursively merges nested objects and concatenates string
 // fragments at any depth (handling cumulative prefixes as well as deltas).
+func v5ArrayHasPrefix(full, prefix []any) bool {
+	for i := range prefix {
+		a, errA := json.Marshal(full[i])
+		b, errB := json.Marshal(prefix[i])
+		if errA != nil || errB != nil || string(a) != string(b) {
+			return false
+		}
+	}
+	return true
+}
+
 func mergeV5Value(dst, src map[string]any) map[string]any {
 	for k, v := range src {
 		cur := dst[k]
@@ -1305,6 +1316,16 @@ func mergeV5Value(dst, src map[string]any) map[string]any {
 				curMap = map[string]any{}
 			}
 			dst[k] = mergeV5Value(curMap, val)
+		case []any:
+			if curArr, ok := cur.([]any); ok && len(curArr) > 0 {
+				if len(val) >= len(curArr) && v5ArrayHasPrefix(val, curArr) {
+					dst[k] = val
+				} else {
+					dst[k] = append(append([]any(nil), curArr...), val...)
+				}
+			} else {
+				dst[k] = val
+			}
 		default:
 			dst[k] = v
 		}
@@ -1380,6 +1401,7 @@ type v5Round struct {
 	split        *textSplitter
 	calls        map[string]*v5CallAcc
 	callOrder    []string
+	textCalls    []traeCall
 	usage        *openAIUsage
 	finish       string
 	status       string
@@ -1393,7 +1415,7 @@ type v5Round struct {
 func newV5Round(req *v5Request) *v5Round {
 	return &v5Round{
 		req:          req,
-		split:        newTextSplitter(req.Tools),
+		split:        newV5TextSplitter(req.Tools),
 		calls:        map[string]*v5CallAcc{},
 		status:       "completed",
 		lastProgress: time.Now(),
@@ -1482,7 +1504,7 @@ func (r *v5Round) handleFrame(frame sseFrame) []traeEvent {
 		}
 	case "output_text_delta":
 		if delta, ok := d["delta"].(string); ok && delta != "" {
-			return v5SplitPieces(r.split.feed(delta))
+			return r.captureSplit(r.split.feed(delta))
 		}
 	case "tool_call_delta":
 		key := firstNonEmpty(rawString(d["tool_call_id"]), rawString(d["id"]), rawString(d["index"]))
@@ -1515,6 +1537,23 @@ func (r *v5Round) handleFrame(frame sseFrame) []traeEvent {
 		r.done = true
 	}
 	return nil
+}
+
+func (r *v5Round) captureSplit(found splitResult) []traeEvent {
+	var out []traeEvent
+	if found.Reasoning != "" {
+		out = append(out, traeEvent{Reasoning: found.Reasoning})
+	}
+	if found.Text != "" {
+		out = append(out, traeEvent{Text: found.Text})
+	}
+	if len(found.Calls) > 0 {
+		r.textCalls = append(r.textCalls, found.Calls...)
+	}
+	if found.Err != "" {
+		out = append(out, traeEvent{Err: &traeFailure{Status: 502, Message: found.Err}})
+	}
+	return out
 }
 
 func v5SplitPieces(found splitResult) []traeEvent {
@@ -1564,6 +1603,13 @@ func (r *v5Round) complete(aggUsage *openAIUsage) v5RoundOutcome {
 		name string
 		args map[string]any
 	}
+	// Flush any buffered text/text-calls before resolving ToolSearch / DeferExecuteTool / declared tools.
+	flushed := r.split.flush()
+	events = append(events, r.captureSplit(flushed)...)
+	if r.split.broken {
+		return v5RoundOutcome{Events: events, Failure: &traeFailure{Status: 502, Message: r.split.brokenText}}
+	}
+
 	var parsed []parsedCall
 	for _, key := range r.callOrder {
 		c := r.calls[key]
@@ -1571,6 +1617,16 @@ func (r *v5Round) complete(aggUsage *openAIUsage) v5RoundOutcome {
 			continue
 		}
 		parsed = append(parsed, parsedCall{id: c.id, name: c.name, args: mergeV5Args(c.pieces)})
+	}
+	for _, tc := range r.textCalls {
+		argsObj := map[string]any{}
+		if strings.TrimSpace(tc.Args) != "" {
+			_ = json.Unmarshal([]byte(tc.Args), &argsObj)
+			if argsObj == nil {
+				argsObj = map[string]any{}
+			}
+		}
+		parsed = append(parsed, parsedCall{id: tc.ID, name: tc.Name, args: argsObj})
 	}
 	isReal := func(name string) bool {
 		if name == "DeferExecuteTool" {
@@ -1595,7 +1651,7 @@ func (r *v5Round) complete(aggUsage *openAIUsage) v5RoundOutcome {
 		}
 	}
 
-	if r.finish == "tool_calls" && len(searches) > 0 && len(realCalls) == 0 {
+	if (r.finish == "tool_calls" || len(r.textCalls) > 0) && len(searches) > 0 && len(realCalls) == 0 {
 		if r.req.Context == "" {
 			return v5RoundOutcome{Events: events, Failure: &traeFailure{Status: 502, Message: "Trae's v5 stream gave no context_id for its continuation"}}
 		}
@@ -1635,7 +1691,7 @@ func (r *v5Round) complete(aggUsage *openAIUsage) v5RoundOutcome {
 		return v5RoundOutcome{Events: events, NextHTTP: &nextHTTP, Usage: totalUsage}
 	}
 
-	if r.finish == "tool_calls" && len(parsed) > 0 && len(realCalls) == 0 {
+	if (r.finish == "tool_calls" || len(r.textCalls) > 0) && len(parsed) > 0 && len(realCalls) == 0 {
 		names := make([]string, 0, len(parsed))
 		for _, c := range parsed {
 			names = append(names, c.name)
@@ -1644,13 +1700,6 @@ func (r *v5Round) complete(aggUsage *openAIUsage) v5RoundOutcome {
 			Events:  events,
 			Failure: &traeFailure{Status: 502, Message: "Trae CN v5 called a tool this client did not declare: " + strings.Join(names, ", ")},
 		}
-	}
-
-	// Flush any buffered text/text-calls before emitting structured tool calls or stop.
-	flushed := r.split.flush()
-	events = append(events, v5SplitPieces(flushed)...)
-	if r.split.broken {
-		return v5RoundOutcome{Events: events, Failure: &traeFailure{Status: 502, Message: r.split.brokenText}}
 	}
 
 	if len(realCalls) > 0 {

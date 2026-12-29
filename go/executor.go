@@ -106,8 +106,13 @@ func (p requestPlan) v5Functions() []string {
 		seen[fn] = true
 		out = append(out, fn)
 	}
-	add(p.Model.Function)
-	add("solo_agent")
+	if len(p.Chat.Tools) > 0 {
+		add("solo_agent")
+		add(p.Model.Function)
+	} else {
+		add(p.Model.Function)
+		add("solo_agent")
+	}
 	for _, fn := range chatFunctions {
 		add(fn)
 	}

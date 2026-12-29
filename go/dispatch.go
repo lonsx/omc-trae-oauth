@@ -10,7 +10,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
 )
 
-var pluginVersion = "0.1.4"
+var pluginVersion = "0.1.5"
 
 type rpcAuthStart struct {
 	pluginapi.AuthLoginStartRequest
@@ -69,7 +69,7 @@ func registration() any {
 			Name:             "OMC Trae OAuth",
 			Version:          pluginVersion,
 			Author:           "Nolan Teh",
-			GitHubRepository: "https://github.com/omc-community/omc-trae-oauth",
+			GitHubRepository: "https://github.com/lonsx/omc-trae-oauth",
 			Logo:             resourceAssetURL(pluginLogo),
 			ConfigFields: []pluginapi.ConfigField{
 				{Name: "site", Type: pluginapi.ConfigFieldTypeEnum, Default: siteTrae, EnumValues: []string{siteTrae, siteTraeCN}, Description: "Fallback sign-in portal for a login request that names no entry: trae (the default, trae.ai) or trae-cn (trae.cn). The panel's Trae / Trae CN entries pick their own site and do not read this."},

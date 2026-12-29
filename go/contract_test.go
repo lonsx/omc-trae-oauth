@@ -24,7 +24,7 @@ func TestRegistrationPublishesBothPortals(t *testing.T) {
 	if metadata["Version"] != pluginVersion {
 		t.Fatalf("version = %v, want %v", metadata["Version"], pluginVersion)
 	}
-	if metadata["GitHubRepository"] != "https://github.com/omc-community/omc-trae-oauth" {
+	if metadata["GitHubRepository"] != "https://github.com/lonsx/omc-trae-oauth" {
 		t.Fatalf("repository = %v", metadata["GitHubRepository"])
 	}
 	if metadata["Logo"] != publicAssetBaseURL+pluginLogo {
