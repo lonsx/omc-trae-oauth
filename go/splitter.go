@@ -703,7 +703,16 @@ func consumeLeftover(s string) string {
 }
 
 func couldStartXMLInner(s string) bool {
-	for _, prefix := range []string{"<invoke ", "<antml:invoke ", "<function=", "<function "} {
+	for _, prefix := range []string{
+		"<invoke ",
+		"<antml:invoke ",
+		"<function=",
+		"<function ",
+		openCallsWrap,
+		closeCallsWrap,
+		openSeedCall,
+		closeSeedCall,
+	} {
 		if strings.HasPrefix(prefix, s) {
 			return true
 		}
