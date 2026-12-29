@@ -70,7 +70,7 @@ var (
 	pipeHoldRe = regexp.MustCompile(`<[|｜](?:[^<>\n]{0,60}|[^<>\n]{0,60}>\s*)$`)
 
 	// Leftover wrapper/closing tags dropped right after a parsed call (DSML handled in consumeLeftover).
-	leftoverSimpleRe = regexp.MustCompile(`^(?:\s+|</tool_?calls?>|<tool_?calls>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>)+`)
+	leftoverSimpleRe = regexp.MustCompile(`^(?:\s+|</tool_?calls?>|</(?:antml:)?(?:function_calls|invoke|function)>|</seed:tool_call>|<[|｜]close[|｜]>)+`)
 
 	// Orphan closing tags for explicit call formats (never legitimate prose).
 	orphanCloseRe = regexp.MustCompile(`^(?:</tool_calls>|</seed:tool_call>|<[|｜]close[|｜]>)`)
@@ -539,6 +539,9 @@ func (s *textSplitter) parseXMLCall(at string, end bool) xmlParseResult {
 
 	if rest != at {
 		trimmed := strings.TrimLeft(rest, " \t\r\n")
+		for wrapped && strings.HasPrefix(trimmed, openCallsWrap) {
+			trimmed = strings.TrimLeft(trimmed[len(openCallsWrap):], " \t\r\n")
+		}
 		if trimmed == "" {
 			if !end {
 				return xmlParseResult{wait: true}
@@ -547,9 +550,6 @@ func (s *textSplitter) parseXMLCall(at string, end bool) xmlParseResult {
 				return xmlParseResult{err: cutShortText}
 			}
 			return xmlParseResult{asText: true}
-		}
-		if wrapped && strings.HasPrefix(trimmed, openCallsWrap) {
-			return xmlParseResult{dropped: true, rest: trimmed}
 		}
 		if wrapped && strings.HasPrefix(trimmed, closeWrapper) {
 			return xmlParseResult{dropped: true, rest: trimmed[len(closeWrapper):]}
