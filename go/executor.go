@@ -202,8 +202,22 @@ func execute(req pluginapi.ExecutorRequest, sender httpSender) (pluginapi.Execut
 	defer release()
 
 	if plan.Spec.ID == siteTraeCN {
+		prefKey := agentV3PreferKey(plan)
+		if isAgentV3Preferred(prefKey) {
+			out, fallback, err := executeAgentV3(plan, sender)
+			if !fallback {
+				return out, err
+			}
+		}
 		out, fallbackV3, err := executeV5(plan, sender)
 		if !fallbackV3 {
+			if is4011Error(err) {
+				markAgentV3Preferred(prefKey)
+				a3Out, a3Fallback, a3Err := executeAgentV3(plan, sender)
+				if !a3Fallback {
+					return a3Out, a3Err
+				}
+			}
 			return out, err
 		}
 	}
@@ -725,8 +739,28 @@ func executeStream(req pluginapi.ExecutorRequest, callbackID, streamID string, s
 	}
 	release := acquire(req.AuthID)
 	if plan.Spec.ID == siteTraeCN {
+		prefKey := agentV3PreferKey(plan)
+		if isAgentV3Preferred(prefKey) {
+			headers, fallback, handoff, err := executeStreamAgentV3(plan, callbackID, streamID, sender, release)
+			if !fallback {
+				if !handoff {
+					release()
+				}
+				return headers, err
+			}
+		}
 		headers, fallbackV3, handoff, err := executeStreamV5(plan, callbackID, streamID, sender, release)
 		if !fallbackV3 {
+			if !handoff && is4011Error(err) {
+				markAgentV3Preferred(prefKey)
+				a3Headers, a3Fallback, a3Handoff, a3Err := executeStreamAgentV3(plan, callbackID, streamID, sender, release)
+				if !a3Fallback {
+					if !a3Handoff {
+						release()
+					}
+					return a3Headers, a3Err
+				}
+			}
 			if !handoff {
 				release()
 			}
