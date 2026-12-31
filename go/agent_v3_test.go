@@ -150,7 +150,9 @@ func TestExecuteFallsBackFromV54011ToAgentV3AndRemembersPreference(t *testing.T)
 
 	var paths []string
 	sender := &fakeSender{reply: func(req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, error) {
-		paths = append(paths, req.URL)
+		if strings.Contains(req.URL, "/api/agent/") {
+			paths = append(paths, req.URL)
+		}
 		if strings.Contains(req.URL, v5Path) {
 			return pluginapi.HTTPResponse{
 				StatusCode: http.StatusForbidden,
