@@ -82,7 +82,7 @@ func resetAgentV3Cache() {
 }
 
 func agentV3PreferKey(plan requestPlan) string {
-	return firstNonEmpty(plan.AuthID, plan.Credential.UID, plan.Credential.DeviceID)
+	return firstNonEmpty(plan.Credential.UID, plan.Credential.DeviceID, plan.Session)
 }
 
 func isAgentV3Preferred(key string) bool {

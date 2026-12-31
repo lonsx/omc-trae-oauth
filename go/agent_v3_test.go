@@ -149,7 +149,7 @@ func TestExecuteFallsBackFromV54011ToAgentV3AndRemembersPreference(t *testing.T)
 	t.Cleanup(func() { resetAgentV3Cache(); resetV5Caches() })
 
 	var paths []string
-	sender := funcSender(func(req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, error) {
+	sender := &fakeSender{reply: func(req pluginapi.HTTPRequest) (pluginapi.HTTPResponse, error) {
 		paths = append(paths, req.URL)
 		if strings.Contains(req.URL, v5Path) {
 			return pluginapi.HTTPResponse{
@@ -164,16 +164,14 @@ func TestExecuteFallsBackFromV54011ToAgentV3AndRemembersPreference(t *testing.T)
 			}, nil
 		}
 		return pluginapi.HTTPResponse{StatusCode: http.StatusNotFound}, nil
-	})
+	}}
 
 	c := testCNCredential15("u-4011")
-	authBytes, _ := json.Marshal(c)
 	execReq := pluginapi.ExecutorRequest{
-		AuthID:   "auth-4011",
-		Provider: "trae",
-		Model:    "DeepSeek-V4-Pro",
-		AuthJSON: authBytes,
-		Payload:  []byte(`{"model":"DeepSeek-V4-Pro","messages":[{"role":"user","content":"hi"}]}`),
+		AuthID:      "auth-4011",
+		Model:       "DeepSeek-V4-Pro",
+		StorageJSON: credentialJSON(c),
+		Payload:     []byte(`{"model":"DeepSeek-V4-Pro","messages":[{"role":"user","content":"hi"}]}`),
 	}
 
 	// 1st call: v5 returns 4011 -> fallback to agent_v3 -> HTTP 200!
